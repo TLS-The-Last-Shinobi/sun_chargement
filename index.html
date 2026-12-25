@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Sunless RP - Chargement</title>
+<!--
+  Ecran de chargement Sunless RP (maquette Figma « Frame 35 » + ses declinaisons de couleur).
+  Les fonds defilent (lent zoom + transition), le titre, le lien Discord et la barre restent fixes
+  et la barre garde son avancee. GMod l'affiche pendant la connexion (server.cfg : sv_loadingurl).
+  Ecrit en ES5 + prefixes -webkit- : le client 32 bits de GMod utilise encore Awesomium (vieux WebKit),
+  le 64 bits Chromium. AJOUTER UN FOND : un JPG 1920x1080 sans titre ni barre dans fonds/, puis une ligne dans FONDS.
+-->
+<style>
+@font-face { font-family: "Schiste"; src: url("polices/SchisteBrut-Regular.ttf") format("truetype"); }
+@font-face { font-family: "SunMontserrat"; src: url("polices/SunMontserrat-Bold.ttf") format("truetype"); font-weight: bold; }
+
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0509; }
+* { -webkit-user-select: none; user-select: none; cursor: default; }
+
+/* scene 1920x1080 mise a l'echelle "couvrir" ; ui mise a l'echelle "contenir" (ancree en bas a gauche) */
+#scene { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; margin: -540px 0 0 -960px; overflow: hidden;
+  -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; opacity: 0;
+  -webkit-transition: opacity 1s ease-out; transition: opacity 1s ease-out; }
+#scene.visible { opacity: 1; }
+.diapo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0;
+  -webkit-transform-origin: 1395px 540px; transform-origin: 1395px 540px; -webkit-backface-visibility: hidden; }
+/* trainee de lumiere pendant les transitions */
+#balayage { z-index: 6; position: absolute; left: 0; top: -200px; width: 900px; height: 1480px; opacity: 0;
+  background: -webkit-linear-gradient(left, rgba(255,255,255,0) 0%, rgba(255,235,245,0.28) 45%, rgba(255,255,255,0.5) 50%, rgba(255,235,245,0.28) 55%, rgba(255,255,255,0) 100%);
+  background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,235,245,0.28) 45%, rgba(255,255,255,0.5) 50%, rgba(255,235,245,0.28) 55%, rgba(255,255,255,0) 100%); }
+#voile { z-index: 5; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; opacity: 0; }
+
+#titreOmbre { z-index: 7; position: absolute; left: 949px; top: 403px; width: 905px; height: 289px; }
+#titre { z-index: 8; position: absolute; left: 983px; top: 435px; width: 825px; height: 209px;
+  -webkit-animation: arriveTitre 1.1s 0.25s ease-out both; animation: arriveTitre 1.1s 0.25s ease-out both; }
+#discord { z-index: 9; position: absolute; left: 1021px; top: 652px; width: 748px; height: 60px; text-align: center;
+  -webkit-animation: arriveTitre 1.1s 0.45s ease-out both; animation: arriveTitre 1.1s 0.45s ease-out both; }
+#discord .trait { position: absolute; top: 31px; width: 150px; height: 2px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+#discord .t1 { left: 0; } #discord .t2 { right: 0; }
+#discord span { display: inline-block; font-family: "Schiste", Impact, sans-serif; font-size: 40px; line-height: 60px;
+  color: #fff; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.55); }
+
+#ui { position: absolute; left: 0; bottom: 0; width: 1920px; height: 1080px;
+  -webkit-transform-origin: 0 100%; transform-origin: 0 100%; pointer-events: none; }
+#ombre { position: absolute; left: 0; top: 800px; width: 1200px; height: 280px;
+  background: -webkit-radial-gradient(0% 100%, ellipse cover, rgba(8,3,6,0.82) 0%, rgba(8,3,6,0.5) 45%, rgba(8,3,6,0) 72%);
+  background: radial-gradient(ellipse at 0% 100%, rgba(8,3,6,0.82) 0%, rgba(8,3,6,0.5) 45%, rgba(8,3,6,0) 72%); }
+#etat { position: absolute; left: 50px; top: 904px; font-family: "Schiste", Impact, sans-serif; font-size: 46px; line-height: 56px;
+  color: #f2f2f2; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+#points { display: inline-block; width: 40px; text-align: left; }
+#detail { position: absolute; left: 52px; top: 962px; width: 1500px; font-family: "SunMontserrat", Arial, sans-serif; font-weight: bold;
+  font-size: 13px; letter-spacing: 9px; color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.7); }
+#piste { position: absolute; left: 50px; top: 1002px; width: 1548px; height: 20px; border-radius: 10px;
+  background: rgba(96,92,94,0.85); overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+#rempli { position: absolute; left: 0; top: 0; height: 20px; width: 0; border-radius: 10px; overflow: hidden;
+  background: #f59bd0 url("img/barre.png") no-repeat 0 0; -webkit-background-size: 100% 100%; background-size: 100% 100%;
+  box-shadow: 0 0 14px rgba(255,105,190,0.85), 0 0 4px rgba(255,180,225,0.9); }
+#reflet { position: absolute; top: 0; left: -240px; width: 240px; height: 20px;
+  background: -webkit-linear-gradient(left, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
+  background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
+  -webkit-animation: reflet 2.4s ease-in-out infinite; animation: reflet 2.4s ease-in-out infinite; }
+#halo { position: absolute; left: 50px; top: 996px; width: 0; height: 32px; border-radius: 16px; background: rgba(255,90,180,0.22);
+  -webkit-filter: blur(8px); filter: blur(8px); }
+#pourcent { position: absolute; left: 1610px; top: 999px; font-family: "Schiste", Impact, sans-serif; font-size: 26px; color: #fff;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+
+@-webkit-keyframes arriveTitre { from { opacity: 0; -webkit-transform: translate(40px, 0); } to { opacity: 1; -webkit-transform: translate(0, 0); } }
+@keyframes arriveTitre { from { opacity: 0; transform: translate(40px, 0); } to { opacity: 1; transform: translate(0, 0); } }
+@-webkit-keyframes reflet { from { left: -240px; } to { left: 100%; } }
+@keyframes reflet { from { left: -240px; } to { left: 100%; } }
+</style>
+</head>
+<body>
+
+<div id="scene">
+  <div id="diapos"></div>
+  <div id="voile"></div>
+  <div id="balayage"></div>
+  <img id="titreOmbre" src="img/sunless_ombre.png" alt="">
+  <img id="titre" src="img/sunless.png" alt="SUNLESS">
+  <div id="discord"><div class="trait t1"></div><span>discord.gg/sunlessnrp</span><div class="trait t2"></div></div>
+</div>
+
+<div id="ui">
+  <div id="ombre"></div>
+  <div id="etat">CONNEXION EN COURS<span id="points">...</span></div>
+  <div id="detail">CHARGEMENT DU MONDE SHINOBI</div>
+  <div id="halo"></div>
+  <div id="piste"><div id="rempli"><div id="reflet"></div></div></div>
+  <div id="pourcent">0%</div>
+</div>
+
+<script>
+// ---------------------------------------------------------------- fonds qui defilent (on en ajoutera)
+var FONDS = [
+  "fonds/konoha.jpg",   // Itachi, Konoha (rose)
+  "fonds/kumo.jpg",     // Killer B, Kumo (bleu)
+  "fonds/suna.jpg",     // Gaara, Suna (orange)
+  "fonds/kusa.jpg"      // Sasame Fuma, village emeraude (vert)
+];
+var AFFICHAGE = 6.5;    // secondes par fond
+var TRANSITION = 1.6;   // secondes de transition
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(f, 16); };
+  function maintenant() { return new Date().getTime() / 1000; }
+  function douce(x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function sortie(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
+  function poser(el, s, dx, op) {
+    var t = "translate(" + dx.toFixed(2) + "px,0) scale(" + s.toFixed(4) + ")";
+    el.style.webkitTransform = t; el.style.transform = t;
+    el.style.opacity = op.toFixed(3);
+  }
+
+  // ------------------------------------------------------------ mise a l'echelle
+  function echelle() {
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    var c = Math.max(w / 1920, h / 1080), k = Math.min(w / 1920, h / 1080);
+    $("scene").style.webkitTransform = $("scene").style.transform = "scale(" + c + ")";
+    $("ui").style.webkitTransform = $("ui").style.transform = "scale(" + k + ")";
+  }
+  window.onresize = echelle;
+  echelle();
+
+  // ------------------------------------------------------------ diaporama
+  // ordre melange, premier fond au hasard ; un fond ne passe que s'il est charge
+  var ordre = FONDS.slice(0);
+  for (var i = ordre.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = ordre[i]; ordre[i] = ordre[j]; ordre[j] = x; }
+  var diapos = [];
+  for (i = 0; i < ordre.length; i++) {
+    var im = document.createElement("img");
+    im.className = "diapo"; im.src = ordre[i];
+    $("diapos").appendChild(im);
+    diapos.push({ el: im, debut: 0, sens: (i % 2 === 0) ? 1 : -1 });
+  }
+  var cour = 0, prec = -1, debutTrans = -100;
+  function pret(d) { return d.el.complete && d.el.naturalWidth > 0; }
+  var lance = false;
+  function lancer() { if (lance) return; lance = true; diapos[0].debut = maintenant(); $("scene").className = "visible"; }
+  if (pret(diapos[0])) lancer(); else diapos[0].el.onload = lancer;
+  setTimeout(lancer, 1200);  // au pire on montre quand meme
+
+  // mouvement lent de chaque fond (zoom avant ou arriere centre sur le titre + leger glissement)
+  function kenBurns(d, t) {
+    var k = (t - d.debut) / (AFFICHAGE + TRANSITION * 2);
+    k = Math.max(0, Math.min(1.25, k));
+    var s = d.sens > 0 ? 1.0 + 0.045 * k : 1.045 - 0.045 * k;
+    return { s: s, dx: d.sens * 18 * (k - 0.5) };
+  }
+
+  function diaporama(t) {
+    var dc = diapos[cour];
+    if (lance && diapos.length > 1 && t - dc.debut > AFFICHAGE && t - debutTrans > TRANSITION) {
+      var suiv = (cour + 1) % diapos.length;
+      if (pret(diapos[suiv])) { prec = cour; cour = suiv; debutTrans = t; diapos[cour].debut = t; }
+    }
+    var tr = (t - debutTrans) / TRANSITION;
+    var e = douce(tr);
+    for (var n = 0; n < diapos.length; n++) {
+      var d = diapos[n];
+      if (n === cour) {
+        var kb = kenBurns(d, t);
+        // le fond qui arrive : vient de plus pres et s'ouvre en fondu
+        var pousse = tr < 1 ? 0.07 * (1 - sortie(tr)) : 0;
+        poser(d.el, kb.s + pousse, kb.dx, tr < 1 ? e : 1);
+        d.el.style.zIndex = 2;
+      } else if (n === prec && tr < 1) {
+        var kb2 = kenBurns(d, t);
+        // le fond qui part : avance un peu plus vite, reste dessous
+        poser(d.el, kb2.s + 0.03 * e, kb2.dx, 1);
+        d.el.style.zIndex = 1;
+      } else {
+        d.el.style.opacity = 0; d.el.style.zIndex = 0;
+      }
+    }
+    // trainee de lumiere en diagonale + leger assombrissement au milieu de la transition
+    var b = $("balayage"), v = $("voile");
+    if (tr < 1) {
+      var bx = -900 + 2820 * sortie(tr);
+      var tb = "translate(" + bx.toFixed(1) + "px,0) rotate(14deg)";
+      b.style.webkitTransform = tb; b.style.transform = tb;
+      b.style.opacity = (Math.sin(Math.PI * Math.min(1, tr)) * 0.9).toFixed(3);
+      v.style.opacity = (Math.sin(Math.PI * Math.min(1, tr)) * 0.22).toFixed(3);
+    } else { b.style.opacity = 0; v.style.opacity = 0; }
+  }
+
+  // ------------------------------------------------------------ progression (la meme barre pour tous les fonds)
+  var ETAPES = [
+    [/retrieving server info/i, "RÉCUPÉRATION DES INFOS DU SERVEUR", 0.04],
+    [/sending client info/i, "ENVOI DES INFOS CLIENT", 0.08],
+    [/client info sent/i, "INFOS CLIENT ENVOYÉES", 0.12],
+    [/workshop/i, "TÉLÉCHARGEMENT DU WORKSHOP", 0.15],
+    [/mounting/i, "MONTAGE DES ADDONS", 0.6],
+    [/downloading/i, "TÉLÉCHARGEMENT DES FICHIERS", 0.62],
+    [/lua|starting/i, "INITIALISATION DU MONDE", 0.9],
+    [/precach|loading/i, "CHARGEMENT DES RESSOURCES", 0.93],
+    [/game info/i, "PRÉPARATION DE LA CARTE", 0.95]
+  ];
+  var cible = 0, affiche = 0, total = 0, restants = 0;
+  function monter(v) { if (v > cible) cible = Math.min(v, 0.995); }
+  function detail(txt) { $("detail").innerHTML = txt; }
+
+  // appelees par GMod
+  window.GameDetails = function () { detail("CHARGEMENT DU MONDE SHINOBI"); monter(0.03); };
+  window.SetFilesTotal = function (n) { total = n; };
+  window.SetFilesNeeded = function (n) { restants = n; if (total > 0) monter(0.62 + 0.28 * (1 - restants / total)); };
+  window.DownloadingFile = function (f) {
+    detail("TÉLÉCHARGEMENT  ·  " + String(f).replace(/^.*[\/\\]/, "").toUpperCase());
+    if (total > 0) monter(0.62 + 0.28 * (1 - restants / total));
+  };
+  window.SetStatusChanged = function (st) {
+    st = String(st);
+    var m = st.match(/(\d+)\s*(?:\/|of|sur)\s*(\d+)/i);
+    for (var i = 0; i < ETAPES.length; i++) {
+      if (ETAPES[i][0].test(st)) { detail(ETAPES[i][1] + (m ? "  ·  " + m[1] + " / " + m[2] : "")); monter(ETAPES[i][2]); break; }
+    }
+    if (m && /workshop|download|addon/i.test(st)) monter(0.15 + 0.45 * (parseInt(m[1], 10) / Math.max(1, parseInt(m[2], 10))));
+  };
+
+  var nPoints = 0, dernierPoint = 0, PISTE = 1548;
+  function image() {
+    var t = maintenant();
+    diaporama(t);
+    if (cible < 0.85) monter(cible + 0.00004);   // n'a jamais l'air figee
+    affiche += (cible - affiche) * 0.06;
+    var px = Math.max(20, Math.round(PISTE * affiche));
+    $("rempli").style.width = px + "px";
+    $("halo").style.width = px + "px";
+    $("pourcent").innerHTML = Math.floor(affiche * 100) + "%";
+    if (t - dernierPoint > 0.45) { dernierPoint = t; nPoints = (nPoints + 1) % 4; $("points").innerHTML = ["", ".", "..", "..."][nPoints]; }
+    if (affiche > 0.97) $("etat").firstChild.nodeValue = "ENTRÉE DANS LE MONDE";
+    raf(image);
+  }
+  image();
+})();
+</script>
+</body>
+</html>
